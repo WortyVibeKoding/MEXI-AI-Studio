@@ -27,10 +27,10 @@ jobs:
           unzip -t MEXI_AI_Studio_v1.1.0.zip
       - name: Publish GitHub release
         env:
-          GH_TOKEN: \${{ github.token }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           if gh release view v1.1.0 >/dev/null 2>&1; then
             echo "v1.1.0 already exists; refusing to overwrite."
           else
-            gh release create v1.1.0 ./MEXI_AI_Studio_v1.1.0.zip --target "\${GITHUB_SHA}" --title "MEXI AI Studio v1.1.0 — Desktop Control" --notes-file RELEASE_NOTES_v1.1.0.md --latest
+            gh release create v1.1.0 ./MEXI_AI_Studio_v1.1.0.zip --target "${GITHUB_SHA}" --title "MEXI AI Studio v1.1.0 — Desktop Control" --notes-file RELEASE_NOTES_v1.1.0.md --latest
           fi
