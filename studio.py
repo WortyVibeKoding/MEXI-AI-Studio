@@ -6,8 +6,12 @@ BASE='http://127.0.0.1:11434'
 LIMIT=10000
 
 def api(path, body=None):
-    data=None if body is None else json.dumps(body).encode('utf-8')
-    return urllib.request.urlopen(urllib.request.Request(BASE+path,data,{'Content-Type':'application/json'}),timeout=15 if body is None else 600)
+    data=None if body is None else json.dumps(body, ensure_ascii=False).encode('utf-8')
+    timeout = int(os.environ.get('MEXI_OLLAMA_READ_TIMEOUT', '900' if body is not None else '15'))
+    if timeout < 5 or timeout > 1800:
+        raise ValueError('MEXI_OLLAMA_READ_TIMEOUT must be between 5 and 1800 seconds')
+    request = urllib.request.Request(BASE+path, data, {'Content-Type':'application/json'})
+    return urllib.request.urlopen(request, timeout=timeout)
 
 def safe_path(root, name):
     p=(root/name).resolve()
