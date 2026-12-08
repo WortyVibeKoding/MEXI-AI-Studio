@@ -1,0 +1,36 @@
+name: Publish MEXI AI Studio v1.2.0
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/release-v1.2.0.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  test-and-release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Compile Python modules
+        run: python -m py_compile engine.py studio.py pro.py final.py desktop_control.py pc_operator.py tests/test_engine.py tests/test_desktop_control.py
+      - name: Run unit tests
+        run: python -m unittest discover -s tests -v
+      - name: Build source ZIP
+        run: |
+          zip -9 MEXI_AI_Studio_v1.2.0.zip START.bat final.py pro.py studio.py engine.py desktop_control.py pc_operator.py requirements-desktop.txt README.md RELEASE_NOTES_v1.2.0.md
+          unzip -t MEXI_AI_Studio_v1.2.0.zip
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view v1.2.0 >/dev/null 2>&1; then
+            echo "v1.2.0 already exists; refusing to overwrite."
+          else
+            gh release create v1.2.0 ./MEXI_AI_Studio_v1.2.0.zip --target "${GITHUB_SHA}" --title "MEXI AI Studio v1.2.0 — AI Desktop Operator" --notes-file RELEASE_NOTES_v1.2.0.md --latest
+          fi
