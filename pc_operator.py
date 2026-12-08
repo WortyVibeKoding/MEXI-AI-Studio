@@ -79,6 +79,7 @@ def open_control_panel(parent, status, project=None):
     def click():
         return pc.mouse_click(int(x.get()), int(y.get()))
     ttk.Button(mouse, text="Левый клик", command=lambda: action(f"Клик мышью в точке ({x.get()}, {y.get()})", click)).pack(side="left", padx=4)
+    ttk.Button(mouse, text="Переместить", command=lambda: action(f"Переместить мышь в ({x.get()}, {y.get()})", lambda: pc.mouse_move(int(x.get()), int(y.get())))).pack(side="left", padx=4)
     ttk.Button(mouse, text="Правый клик", command=lambda: action(f"Правый клик в точке ({x.get()}, {y.get()})", lambda: pc.mouse_click(int(x.get()), int(y.get()), "right"))).pack(side="left", padx=4)
     ttk.Button(mouse, text="Прокрутка вниз", command=lambda: action("Прокрутить страницу вниз", lambda: pc.scroll(-5))).pack(side="left", padx=4)
 
