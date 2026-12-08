@@ -1,0 +1,79 @@
+name: Build and publish MEXI AI BAT release
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "release/MEXI_AI.bat.zlib.b64"
+      - ".github/workflows/release-bat.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  build-release:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Restore single-file BAT
+        shell: pwsh
+        run: |
+          $encoded = (Get-Content "release/MEXI_AI.bat.zlib.b64" -Raw).Trim()
+          $compressed = [Convert]::FromBase64String($encoded)
+          $input = [IO.MemoryStream]::new($compressed)
+          $z = [IO.Compression.ZLibStream]::new($input, [IO.Compression.CompressionMode]::Decompress)
+          $output = [IO.MemoryStream]::new()
+          $z.CopyTo($output)
+          $z.Dispose()
+          $input.Dispose()
+          [IO.File]::WriteAllBytes("MEXI_AI.bat", $output.ToArray())
+          $output.Dispose()
+          if ((Get-Item "MEXI_AI.bat").Length -lt 10000) { throw "Restored BAT is unexpectedly small" }
+
+      - name: Validate embedded PowerShell syntax
+        shell: pwsh
+        run: |
+          $bat = [IO.File]::ReadAllText((Resolve-Path "MEXI_AI.bat"), [Text.Encoding]::ASCII)
+          $marker = "###MEXI_PAYLOAD###"
+          $at = $bat.LastIndexOf($marker)
+          if ($at -lt 0) { throw "Embedded payload marker missing" }
+          $payload = $bat.Substring($at + $marker.Length).Trim()
+          $scriptBytes = [Convert]::FromBase64String($payload)
+          $script = [Text.Encoding]::Unicode.GetString($scriptBytes)
+          $temp = Join-Path $env:RUNNER_TEMP "mexi-embedded.ps1"
+          [IO.File]::WriteAllText($temp, $script, [Text.Encoding]::Unicode)
+          $tokens = $null
+          $errors = $null
+          [System.Management.Automation.Language.Parser]::ParseFile($temp, [ref]$tokens, [ref]$errors) | Out-Null
+          if ($errors.Count -gt 0) {
+            $errors | ForEach-Object { Write-Error ("Line {0}: {1}" -f $_.Extent.StartLineNumber, $_.Message) }
+            throw "Embedded PowerShell parser reported errors"
+          }
+          Write-Host "Embedded PowerShell syntax OK"
+
+      - name: Create release package and checksum
+        shell: pwsh
+        run: |
+          @"
+          MEXI AI — Single-file Windows terminal
+          -------------------------------------
+          1. Install Ollama from https://ollama.com/download
+          2. Pull a local model, e.g. ollama pull qwen3.5:4b
+          3. Run MEXI_AI.bat
+          4. Chat commands: /help, /model, /models, /pull, /new, /system,
+             /temperature, /pc, /do, /info, /exit
+          This package is a single BAT file with an embedded PowerShell engine.
+          "@ | Set-Content -Encoding UTF8 README_RELEASE.txt
+          Compress-Archive -Path MEXI_AI.bat,README_RELEASE.txt -DestinationPath MEXI_AI_v1.2.1.zip -Force
+          $hash = (Get-FileHash MEXI_AI.bat -Algorithm SHA256).Hash.ToLower()
+          "$hash  MEXI_AI.bat" | Set-Content -Encoding ASCII SHA256SUMS.txt
+          Get-FileHash MEXI_AI.bat -Algorithm SHA256 | Format-List
+
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          gh release create v1.2.1 MEXI_AI.bat MEXI_AI_v1.2.1.zip SHA256SUMS.txt README_RELEASE.txt --target "${{ github.sha }}" --title "MEXI AI v1.2.1 — Single BAT Terminal" --notes "Single-file CMD edition with embedded PowerShell engine. Includes Ollama local chat, model switching, PC tools, and the empty-response handling update. Embedded PowerShell syntax validated on Windows CI. Actual Ollama/GPU runtime behavior still requires a user-machine test." --latest
