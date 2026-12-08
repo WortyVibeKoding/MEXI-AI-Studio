@@ -1,7 +1,7 @@
-"""Safe, allow-listed desktop actions for MEXI AI Studio.
+"""Desktop actions used by the MEXI AI operator.
 
-No arbitrary shell execution, no elevation, no background surveillance.
-Every action is initiated explicitly by the user from the control panel.
+Mouse/keyboard automation is optional and always invoked from an explicit UI action.
+No keylogging, persistence, stealth capture, privilege escalation or remote access.
 """
 from __future__ import annotations
 
@@ -19,6 +19,16 @@ ALLOWED_APPS = {
     "task_manager": ("taskmgr.exe", "gnome-system-monitor"),
     "file_explorer": ("explorer.exe", "thunar", "nautilus"),
 }
+
+
+def _automation():
+    try:
+        import pyautogui
+    except ImportError as exc:
+        raise RuntimeError("Установи управление мышью и клавиатурой: python -m pip install pyautogui pillow pyperclip") from exc
+    pyautogui.FAILSAFE = True
+    pyautogui.PAUSE = 0.08
+    return pyautogui
 
 
 def open_url(url: str) -> None:
@@ -39,18 +49,16 @@ def launch_app(app: str, project: Path | None = None) -> None:
         if not Path(target).is_dir():
             raise ValueError("Папка проекта больше не существует.")
         if os.name == "nt":
-            os.startfile(target)  # type: ignore[attr-defined]
+            os.startfile(target)
         else:
             opener = shutil.which("xdg-open") or shutil.which("open")
             if not opener:
                 raise RuntimeError("Не найден системный файловый менеджер.")
             subprocess.Popen([opener, target], shell=False)
         return
-
     executable = next((shutil.which(x) for x in ALLOWED_APPS[app] if shutil.which(x)), None)
     if not executable:
-        # Windows inbox apps are resolved by Windows when launched by name.
-        if os.name == "nt" and app in {"notepad", "calculator", "task_manager", "file_explorer"}:
+        if os.name == "nt":
             executable = ALLOWED_APPS[app][0]
         else:
             raise RuntimeError("Не удалось найти приложение в PATH.")
@@ -64,7 +72,46 @@ def open_settings(page: str = "") -> None:
                "sound": "ms-settings:sound", "network": "ms-settings:network"}
     if page not in allowed:
         raise ValueError("Раздел настроек не разрешён.")
-    os.startfile(allowed[page])  # type: ignore[attr-defined]
+    os.startfile(allowed[page])
+
+
+def mouse_click(x: int, y: int, button: str = "left") -> None:
+    if button not in {"left", "right", "middle"}:
+        raise ValueError("Недопустимая кнопка мыши.")
+    pyautogui = _automation()
+    width, height = pyautogui.size()
+    if not (0 <= x < width and 0 <= y < height):
+        raise ValueError(f"Координаты вне экрана {width}x{height}.")
+    pyautogui.click(x=x, y=y, button=button)
+
+
+def scroll(amount: int) -> None:
+    if not -20 <= amount <= 20 or amount == 0:
+        raise ValueError("Прокрутка должна быть от -20 до 20.")
+    _automation().scroll(amount)
+
+
+def type_text(value: str) -> None:
+    if not value or len(value) > 5000:
+        raise ValueError("Текст должен содержать от 1 до 5000 символов.")
+    pyautogui = _automation()
+    try:
+        import pyperclip
+        pyperclip.copy(value)
+        pyautogui.hotkey("ctrl", "v")
+    except ImportError:
+        if not value.isascii():
+            raise RuntimeError("Для ввода кириллицы установи pyperclip: python -m pip install pyperclip")
+        pyautogui.write(value, interval=0.01)
+
+
+def press_hotkey(*keys: str) -> None:
+    allowed = {"ctrl", "alt", "shift", "win", "tab", "enter", "esc", "space",
+               "backspace", "delete", "home", "end", "up", "down", "left", "right",
+               "c", "v", "x", "s", "a", "z", "y", "f", "w", "n", "t"}
+    if not keys or len(keys) > 4 or any(k not in allowed for k in keys):
+        raise ValueError("Комбинация содержит недопустимые клавиши.")
+    _automation().hotkey(*keys)
 
 
 def system_info() -> str:
@@ -78,7 +125,6 @@ def system_info() -> str:
     if os.name == "nt":
         try:
             import ctypes
-
             class MEMORYSTATUSEX(ctypes.Structure):
                 _fields_ = [
                     ("dwLength", ctypes.c_ulong), ("dwMemoryLoad", ctypes.c_ulong),
@@ -87,7 +133,6 @@ def system_info() -> str:
                     ("ullTotalVirtual", ctypes.c_ulonglong), ("ullAvailVirtual", ctypes.c_ulonglong),
                     ("ullAvailExtendedVirtual", ctypes.c_ulonglong),
                 ]
-
             status = MEMORYSTATUSEX()
             status.dwLength = ctypes.sizeof(status)
             if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(status)):
