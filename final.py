@@ -11,7 +11,7 @@ class Final(pro.Pro):
             ttk.Button(bar,text=label,command=fn).pack(side='left',padx=3)
         self.tree.bind('<Double-Button-1>',lambda e:self.preview())
     def control_panel(self):
-        pc_operator.open_control_panel(self.win, self.status, self.root)
+        pc_operator.open_control_panel(self.win, self.status, self.root, lambda: self.model.get())
     def preview(self):
         if not self.root or not self.tree.curselection():return
         try:
