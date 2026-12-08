@@ -86,7 +86,7 @@ class Studio:
         def work():
             out=''
             try:
-                body={'model':model,'stream':True,'think':False,'messages':[{'role':'system','content':system},{'role':'user','content':task+'\n'+context}],'options':{'num_ctx':8192,'num_predict':4096},'keep_alive':'5m'}
+                body={'model':model,'stream':True,'think':False,'messages':[{'role':'system','content':system},{'role':'user','content':task+'\n'+context}],'options':{'num_ctx':4096,'num_predict':2048},'keep_alive':'5m'}
                 done=False
                 with api('/api/chat',body) as r:
                     for line in r:
