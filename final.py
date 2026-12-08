@@ -1,4 +1,4 @@
-import pro, studio, engine, desktop_control as pc, tkinter as tk
+import pro, studio, engine, desktop_control as pc, pc_operator, tkinter as tk
 from tkinter import ttk, messagebox, simpledialog
 import pathlib, threading, json, os, sys, subprocess, re, webbrowser
 
@@ -11,35 +11,7 @@ class Final(pro.Pro):
             ttk.Button(bar,text=label,command=fn).pack(side='left',padx=3)
         self.tree.bind('<Double-Button-1>',lambda e:self.preview())
     def control_panel(self):
-        w=tk.Toplevel(self.win); w.title('MEXI AI — Управление ПК'); w.geometry('540x550'); w.transient(self.win)
-        ttk.Label(w,text='Быстрые действия компьютера',font=('Segoe UI',14,'bold')).pack(anchor='w',padx=14,pady=(14,4))
-        ttk.Label(w,text='Каждое действие запускается только после твоего подтверждения.').pack(anchor='w',padx=14,pady=(0,10))
-        actions=ttk.Frame(w,padding=10); actions.pack(fill='x')
-        def run(label, fn):
-            if not messagebox.askyesno('Подтверждение действия',f'Разрешить действие?\n\n{label}',parent=w): return
-            try:
-                fn()
-                self.status.config(text='Выполнено: '+label)
-            except Exception as e: messagebox.showerror('MEXI AI — Управление ПК',str(e),parent=w)
-        def open_project():
-            if not self.root: raise ValueError('Сначала открой проект')
-            pc.launch_app('file_explorer',self.root)
-        for title,fn in [
-            ('Открыть папку текущего проекта',open_project),
-            ('Открыть Проводник',lambda:pc.launch_app('file_explorer')),
-            ('Открыть Блокнот',lambda:pc.launch_app('notepad')),
-            ('Открыть Калькулятор',lambda:pc.launch_app('calculator')),
-            ('Открыть Диспетчер задач',lambda:pc.launch_app('task_manager')),
-        ]:
-            ttk.Button(actions,text=title,command=lambda t=title,f=fn:run(t,f)).pack(fill='x',pady=3)
-        settings=ttk.LabelFrame(w,text='Параметры Windows',padding=8);settings.pack(fill='x',padx=10,pady=6)
-        for title,page in [('Главная',''),('Экран','display'),('Звук','sound'),('Сеть','network')]:
-            ttk.Button(settings,text=title,command=lambda p=page,t=title:run('Открыть настройки: '+t,lambda:pc.open_settings(p))).pack(side='left',padx=3)
-        web=ttk.LabelFrame(w,text='Открыть сайт',padding=8);web.pack(fill='x',padx=10,pady=6)
-        address=ttk.Entry(web);address.pack(fill='x',pady=4);address.insert(0,'https://')
-        ttk.Button(web,text='Открыть в браузере',command=lambda:run('Открыть '+address.get().strip(),lambda:pc.open_url(address.get()))).pack(anchor='e')
-        ttk.Button(w,text='Показать сведения о компьютере',command=lambda:messagebox.showinfo('Сведения о ПК',pc.system_info(),parent=w)).pack(fill='x',padx=10,pady=8)
-        ttk.Label(w,text='Нет скрытого управления, произвольных команд CMD/PowerShell или действий администратора.').pack(anchor='w',padx=12,pady=4)
+        pc_operator.open_control_panel(self.win, self.status, self.root)
     def preview(self):
         if not self.root or not self.tree.curselection():return
         try:
