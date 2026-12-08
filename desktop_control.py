@@ -75,6 +75,16 @@ def open_settings(page: str = "") -> None:
     os.startfile(allowed[page])
 
 
+def mouse_move(x: int, y: int, duration: float = 0.2) -> None:
+    pyautogui = _automation()
+    width, height = pyautogui.size()
+    if not (0 <= x < width and 0 <= y < height):
+        raise ValueError(f"Координаты вне экрана {width}x{height}.")
+    if not 0 <= duration <= 3:
+        raise ValueError("Длительность перемещения должна быть от 0 до 3 секунд.")
+    pyautogui.moveTo(x, y, duration=duration)
+
+
 def mouse_click(x: int, y: int, button: str = "left") -> None:
     if button not in {"left", "right", "middle"}:
         raise ValueError("Недопустимая кнопка мыши.")
